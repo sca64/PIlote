@@ -4,5 +4,5 @@
 *.csv
 *.xlsx
 
-# Scripts d\u2019essai : ils citent des clés Jira réelles, jamais publiés
+# Scripts d'essai : ils citent des clés Jira réelles, jamais publiés
 essais/
