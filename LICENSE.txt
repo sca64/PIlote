@@ -1,0 +1,59 @@
+Avis de droits d'auteur — tous droits réservés
+==============================================
+
+PIlote — convertisseur de CSV Jira en board de PI planning pour Excalidraw
+Copyright (c) 2026 Sandrine Caritey
+
+Tous droits réservés, sauf mention explicite et écrite de l'auteure.
+
+
+Ce qui est autorisé sans demande
+
+  - Ouvrir cette page dans un navigateur et s'en servir, chez soi comme au travail.
+  - En télécharger une copie, la conserver, l'imprimer.
+  - En parler, citer ce dépôt, pointer vers son adresse.
+  - Lire le code pour comprendre comment il fonctionne.
+
+
+Ce qui est réservé, donc interdit sans autorisation écrite
+
+  - Republier le code ou la page, tels quels ou modifiés, ailleurs que dans ce dépôt.
+  - Le vendre, le monétiser, ou l'intégrer à un produit, un service ou un livrable,
+    payant ou gratuit.
+  - Distribuer une version dérivée, traduite, adaptée, rebaptisée, ou issue d'une copie
+    de ce dépôt modifiée ailleurs.
+  - Retirer, masquer ou modifier cette mention et le nom de l'auteure.
+  - Utiliser le nom « PIlote » pour un autre outil.
+
+
+Ce qui reste à toi
+
+Les données que tu importes dans la page (exports CSV, boards enregistrés depuis
+Excalidraw, réglages saisis) restent les tiennes. La page ne les envoie nulle part, ne
+les stocke que dans ton propre navigateur, et ne réclame aucun droit sur elles.
+
+
+Pour une demande d'autorisation
+
+Ouvre une question (« issue ») sur ce dépôt : elle atteint l'auteure sans qu'aucune
+adresse personnelle ait à être publiée.
+
+La présente mention peut évoluer ; elle vaut pour l'état du dépôt à la date où tu le
+consultes.
+
+
+---
+
+All rights reserved
+
+Copyright (c) 2026 Sandrine Caritey. All rights reserved, unless stated otherwise in
+writing by the author.
+
+You may open this page in a browser and use it, privately or at work, keep a copy of it,
+read the code, and link to this repository. Republishing the code or the page, selling it,
+embedding it in a product, service or deliverable, distributing modified, translated or
+derived versions, and removing or altering this notice or the author's name are not allowed
+without the author's written permission.
+
+Data you import into the page stays yours: the page sends nothing anywhere, stores
+everything in your own browser, and claims no rights over it.

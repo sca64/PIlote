@@ -74,9 +74,13 @@ interne de Jira quand il existe.
 
 ## Licence
 
-Aucune licence n'est jointe pour l'instant : le code est publié pour être lu et utilisé
-tel quel, réutilisé sans autorisation explicite. Cette mention changera si une licence est
-ajoutée.
+**Tous droits réservés.** Tu peux ouvrir cette page dans ton navigateur et t'en servir,
+chez toi comme au travail, en garder une copie, et lire le code pour comprendre comment
+il fonctionne. Republier le code ou la page, le vendre, l'intégrer à un produit, un
+service ou un livrable, ou distribuer une version modifiée ou traduite n'est pas autorisé
+sans autorisation écrite de l'auteure. Le détail est dans `LICENSE.txt`. Les données que
+tu importes restent les tiennes : la page ne les envoie nulle part et ne réclame rien sur
+elles. Cette mention vaut pour l'instant et pourra évoluer.
 
 ---
 
