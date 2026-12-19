@@ -1,1 +1,8 @@
 .DS_Store
+
+# Données réelles sorties de Jira : dépôt PUBLIC, jamais de données ici
+*.csv
+*.xlsx
+
+# Scripts d\u2019essai : ils citent des clés Jira réelles, jamais publiés
+essais/
