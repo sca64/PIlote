@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIlote</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f6f4;--panel:#fff;--ink:#1d2522;--soft:#5b6662;--line:#d5dad6;--accent:#0b6b57;--on:#fff;--besoin:#ffe08a;--feature:#b9a3f5;--err:#a3271b}
+@media(prefers-color-scheme:dark){:root{--bg:#161b19;--panel:#1f2623;--ink:#e8ecea;--soft:#a3aeaa;--line:#3a4440;--accent:#5cc7ad;--on:#10201b;--err:#ff9d91}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:32px 20px 64px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}
+p{margin:0 0 12px}.soft{color:var(--soft);font-size:14px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px;margin-top:20px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.two>section{margin:0}.wrap{margin-top:20px}
+.besoin{border-top:6px solid var(--besoin)}.feature{border-top:6px solid var(--feature)}
+label{display:block;font-size:14px;font-weight:600}
+input[type=file],select,textarea,input[type=url],input[type=text]{width:100%;font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:4px}
+textarea{min-height:140px;resize:vertical}
+.drop.over{outline:3px dashed var(--accent)}
+.map{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.check{font-weight:400;display:flex;gap:8px;align-items:flex-start;margin-top:8px}.check input{margin-top:4px}
+button{font:inherit;font-weight:600;border-radius:6px;padding:10px 18px;border:1px solid var(--accent);background:none;color:var(--accent);cursor:pointer}
+button.main{background:var(--accent);color:var(--on)}button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.state{margin:10px 0 0;font-size:14px}.err{color:var(--err);font-weight:600}
+#apercu{overflow:auto;background:#fff;border:1px solid var(--line);border-radius:6px;margin-top:14px}
+#apercu svg{display:block;width:100%;height:auto;max-height:520px}
+.calcul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;align-items:end}
+.calcul input{width:100%;font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;margin-top:4px}
+.dates{display:grid;grid-template-columns:minmax(90px,1fr) 1fr 1fr 1fr;min-width:540px;padding:3px;gap:8px 12px;align-items:center;font-size:14px;margin:6px 0 12px}
+.dates b{overflow-wrap:anywhere}.dates input{width:100%;min-width:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}table.texte th,table.texte td{text-align:left;white-space:normal;vertical-align:top}table.texte td:first-child{white-space:nowrap}
+tr.total td{font-weight:700}tr.trop td:nth-child(-n+5){color:var(--err);font-weight:700}
+ul{margin:8px 0;padding-left:20px;font-size:14px}
+</style>
+</head>
+<body><main>
+<h1>PIlote</h1>
+<p class="soft">Du mur au board de PI planning : importe tes CSV Jira, place tes epics dans Excalidraw, puis relis le résultat. Tout se passe dans ce navigateur : la page n'envoie rien.</p>
+<div class="row"><button id="demo">Essayer avec des tickets fictifs</button></div>
+
+<div class="two wrap" id="imports"></div>
+
+<section>
+<h2>Grille du board</h2>
+<label style="margin-bottom:14px">Nom de l'équipe<input type="text" id="nom-equipe" maxlength="60" autocomplete="off"></label>
+<div class="two">
+<div><label>Une ligne du board correspond à<select id="rangees"><option value="besoin">un besoin, avec ses epics alignées à droite</option><option value="equipe">une équipe</option></select></label>
+<label id="z-equipes" style="margin-top:14px" hidden>Équipes (une par ligne)<textarea id="equipes"></textarea></label></div>
+<label>Colonnes après « Besoins » (une par ligne)<textarea id="iterations"></textarea></label>
+</div>
+<div style="margin-top:18px">
+<h2 style="font-size:16px;margin-bottom:8px">Sprints : dates et capacité (facultatif)</h2>
+<div class="calcul">
+<label>Début du PI<input type="date" id="pi-debut" max="2099-12-31"></label>
+<label>Durée d'un sprint (semaines)<input type="number" id="pi-sprint" min="1" max="12" step="1" inputmode="numeric"></label>
+<label>Durée du sprint IP (semaines)<input type="number" id="pi-ip" min="1" max="12" step="1" inputmode="numeric"></label>
+</div>
+<p class="soft" id="pi-etat" aria-live="polite" style="margin:8px 0"></p>
+<div style="overflow-x:auto"><div class="dates" id="dates"></div></div>
+<p class="soft" id="aide-capa"></p>
+</div>
+<div style="margin-top:14px">
+<label>Adresse de Jira, facultatif (rend les cartes cliquables)<input type="url" id="jira" placeholder="https://jira.exemple.fr"></label>
+<label class="check"><input type="checkbox" id="placer" checked>Placer directement les tickets dont le sprint est connu</label>
+<label class="check"><input type="checkbox" id="deps" checked>Tracer les dépendances (flèches rouges, du ticket qui bloque vers le ticket bloqué)</label>
+</div>
+</section>
+
+<section>
+<h2>Résultat</h2>
+<div id="bilan" class="soft" aria-live="polite">Importe au moins un fichier CSV.</div>
+<div id="apercu" hidden></div>
+<div class="row" style="margin-top:14px"><button class="main" id="telecharger" disabled>Télécharger le board Excalidraw</button></div>
+<p class="soft" style="margin-top:12px">Ensuite, dans Excalidraw : menu, « Ouvrir », puis choisis le fichier téléchargé. La grille est verrouillée, seules les cartes bougent.</p>
+<p class="soft">Pour ajouter une epic : sélectionne l'« Epic vide à copier » en bas à gauche du board, copie-la, colle-la, puis double-clique dessus pour remplacer CLÉ, le « ? » des points et le titre.</p>
+</section>
+
+<section class="drop" id="relecture">
+<h2>Après le placement : relire le board</h2>
+<label>Board enregistré depuis Excalidraw (.excalidraw)<input type="file" id="f-board" accept=".excalidraw,.json,application/json"></label>
+<p class="state soft" id="s-board" aria-live="polite">Compte les points par sprint d'après la position des cartes. Une epic sur plusieurs sprints compte dans le dernier.</p>
+<div id="r-board" hidden>
+<div style="overflow-x:auto"><table id="t-board"></table></div>
+<ul id="a-board"></ul>
+<div id="z-ajouts" hidden><h3 style="font-size:16px;margin:16px 0 0">Epics ajoutées sur le board</h3>
+<div style="overflow-x:auto"><table id="t-ajouts" class="texte"></table></div></div>
+<div class="row"><button class="main" id="maj-board">Télécharger le board avec les totaux</button><button id="csv-board">Télécharger le CSV pour Jira</button></div>
+</div>
+</section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const norm=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+const TYPES={besoin:{nom:"Besoins",fond:"#ffec99",trait:"#e67700"},feature:{nom:"Epics",fond:"#d0bfff",trait:"#6741d9"}};
+// Champs : libellé + motifs essayés dans l'ordre sur les en-têtes (sans accents)
+const CHAMPS={
+ cle:["Clé",[/^(issue key|cle de ticket|cle de la demande|cle du ticket|cle|key)$/,/(^| )(key|cle)$/]],
+ titre:["Titre",[/^(summary|resume|titre|title)$/,/resume|summary|titre/]],
+ equipe:["Équipe",[/^(team|equipe)$/,/\((team|equipe)\)/,/team name|equipe|^team/]],
+ iteration:["Sprint",[/^sprint$/,/^iteration$/,/sprint|iteration/]],
+ points:["Points",[/story points?/,/^points?$|estimation/]],
+ genre:["Type de besoin",[/type (de |du )?besoin/]],
+ wsjf:["WSJF",[/^wsjf$/,/wsjf|weighted shortest/]],
+ parent:["Besoin parent",[/^(parent key|cle parent.*|cle du parent)$/,/epic link|lien d'epopee|parent link/,/^parent$/,/^besoin/]],
+ bloque:["Bloque",[/(outward|sortant|externe).*block/,/^(bloque|blocks)$/]],
+ bloquePar:["Bloqué par",[/(inward|entrant|interne).*block/,/^(bloque par|is blocked by|blocked by)$/]],
+ id:["Identifiant interne",[/^(issue id|id de ticket|id du ticket|id de la demande|id)$/]]
+};
+const HORS={besoin:["parent","points"],feature:["wsjf","genre"]}; // champs sans objet pour ce type
+// Types de besoin, dans l'ordre d'affichage sur le board ; seuls les développements ont un WSJF
+const GENRES=[["deploiement","Déploiement"],["deploiement pcc","Déploiement PCC"],["developpement","Développement"],["","Type inconnu"],["assistance","Assistance"]];
+const DEV=2,INCONNU=3;
+const genre=v=>{const n=norm(v).replace(/[^a-z]+/g," ").trim(),i=GENRES.findIndex(g=>g[0]&&g[0]===n);return i<0?INCONNU:i};
+const etat={besoin:null,feature:null};
+const touche={equipes:false};
+let scene=null;
+
+function lireCSV(txt){
+ txt=txt.replace(/^\uFEFF/,"");
+ const sepLigne=txt.match(/^sep=(.)\r?\n/i);let sep;
+ if(sepLigne){sep=sepLigne[1];txt=txt.slice(sepLigne[0].length)}
+ else{const n={",":0,";":0,"\t":0};let q=false;
+  for(const c of txt){if(c==='"')q=!q;else if(!q){if(c==="\n")break;if(c in n)n[c]++}}
+  sep=Object.keys(n).sort((a,b)=>n[b]-n[a])[0]}
+ const out=[];let l=[],v="",q=false;
+ for(let i=0;i<txt.length;i++){const c=txt[i];
+  if(q){if(c==='"'){if(txt[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+  else if(c==='"'&&v==="")q=true;
+  else if(c===sep){l.push(v);v=""}
+  else if(c==="\n"||c==="\r"){if(c==="\r"&&txt[i+1]==="\n")i++;l.push(v);out.push(l);l=[];v=""}
+  else v+=c}
+ if(v!==""||l.length){l.push(v);out.push(l)}
+ return out.filter(r=>r.some(x=>x.trim()));
+}
+function decoder(buf){try{return new TextDecoder("utf-8",{fatal:true}).decode(buf)}catch{return new TextDecoder("windows-1252").decode(buf)}}
+function memo(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem("pi-"+k));localStorage.setItem("pi-"+k,JSON.stringify(v))}catch{return null}}
+
+for(const t in TYPES){
+ const s=document.createElement("section");s.className="drop "+t;
+ s.innerHTML=`<h2>${TYPES[t].nom}</h2><label>Fichier CSV des ${TYPES[t].nom.toLowerCase()}<input type="file" accept=".csv,.txt,text/csv" id="f-${t}"></label><p class="state soft" id="s-${t}">Aucun fichier.</p><div class="map" id="m-${t}" hidden></div>`;
+ $("imports").append(s);
+ $("f-"+t).onchange=e=>{const f=e.target.files[0];if(f)charger(t,f)};
+ s.ondragover=e=>{e.preventDefault();s.classList.add("over")};
+ s.ondragleave=()=>s.classList.remove("over");
+ s.ondrop=e=>{e.preventDefault();s.classList.remove("over");const f=e.dataTransfer.files[0];if(f)charger(t,f)};
+}
+async function charger(t,f){
+ if(/\.xlsx?$/i.test(f.name))return refuser(t,"C'est un fichier Excel : enregistre-le d'abord en CSV.");
+ try{importer(t,decoder(await f.arrayBuffer()),f.name)}catch(e){refuser(t,"Lecture impossible : "+e.message)}
+}
+function refuser(t,msg){etat[t]=null;$("m-"+t).hidden=true;const s=$("s-"+t);s.textContent=msg;s.className="state err";maj()}
+function importer(t,txt,nom){
+ const r=lireCSV(txt);
+ if(r.length<2)return refuser(t,"Ce fichier ne contient aucun ticket.");
+ const entetes=r[0].map(x=>x.trim()),uniques=[...new Set(entetes.filter(Boolean))];
+ const garde=memo("col-"+t)||{},map={};
+ for(const c in CHAMPS){
+  if(garde[c]===""||uniques.includes(garde[c])){map[c]=garde[c];continue}
+  map[c]="";
+  for(const re of CHAMPS[c][1]){const h=uniques.find(u=>re.test(norm(u)));if(h){map[c]=h;break}}
+ }
+ for(const c of HORS[t])map[c]="";
+ etat[t]={entetes,lignes:r.slice(1),map,nom};
+ const m=$("m-"+t);m.hidden=false;m.replaceChildren();
+ for(const c in CHAMPS){
+  if(HORS[t].includes(c))continue;
+  const l=document.createElement("label"),s=document.createElement("select");l.textContent=CHAMPS[c][0];s.id=`c-${t}-${c}`;
+  s.add(new Option("(aucune colonne)",""));uniques.forEach(u=>s.add(new Option(u,u)));s.value=map[c];
+  s.onchange=()=>{map[c]=s.value;memo("col-"+t,map);preremplir();maj()};
+  l.append(s);m.append(l)}
+ devinerGenre();devinerParent();preremplir();maj();
+}
+const arrondi=v=>/^-?\d+([.,]\d+)?$/.test(v)?String(Math.round(parseFloat(v.replace(",","."))*100)/100).replace(".",","):v;
+function tickets(t){
+ const e=etat[t];if(!e)return[];
+ const idx={};for(const c in CHAMPS)idx[c]=e.map[c]?e.entetes.flatMap((h,i)=>h===e.map[c]?[i]:[]):[];
+ const vals=(l,c)=>idx[c].map(i=>(l[i]||"").trim()).filter(Boolean);
+ const refs=(l,c)=>vals(l,c).flatMap(v=>v.split(/[,;\s]+/)).filter(Boolean);
+ return e.lignes.map(l=>({type:t,cle:vals(l,"cle")[0]||"",titre:vals(l,"titre")[0]||"",equipe:vals(l,"equipe")[0]||"",
+  iteration:vals(l,"iteration").pop()||"",points:(vals(l,"points")[0]||"").replace(/[.,]0+$/,""),wsjf:arrondi(vals(l,"wsjf")[0]||""),genre:vals(l,"genre")[0]||"",parent:t==="feature"?refs(l,"parent"):[],
+  bloque:refs(l,"bloque"),bloquePar:refs(l,"bloquePar"),id:vals(l,"id")[0]||""}));
+}
+function devinerGenre(){
+ // La colonne est reconnue à son contenu, car le nom du champ personnalisé varie d'un Jira à l'autre
+ const b=etat.besoin;if(!b||(memo("col-besoin")||{}).genre)return;
+ const score={};for(const l of b.lignes)b.entetes.forEach((h,i)=>{if(h&&genre(l[i]||"")!==INCONNU)score[h]=(score[h]||0)+1});
+ const m=Object.keys(score).sort((a,c)=>score[c]-score[a])[0];
+ if(m&&score[m]>(score[b.map.genre]||0)){b.map.genre=m;$("c-besoin-genre").value=m}
+}
+function devinerParent(){
+ const b=etat.besoin,f=etat.feature;if(!b||!f||(memo("col-feature")||{}).parent)return;
+ const refs=new Set(tickets("besoin").flatMap(x=>[x.cle,x.id]).filter(Boolean)),score={};
+ for(const l of f.lignes)f.entetes.forEach((h,i)=>{if(h&&h!==f.map.cle&&h!==f.map.id&&(l[i]||"").split(/[,;\s]+/).some(v=>refs.has(v)))score[h]=(score[h]||0)+1});
+ const m=Object.keys(score).sort((a,c)=>score[c]-score[a])[0];
+ if(m&&(score[m]>(score[f.map.parent]||0))){f.map.parent=m;$("c-feature-parent").value=m}
+}
+function preremplir(){
+ const tous=[...tickets("besoin"),...tickets("feature")];
+ const col=c=>[...new Set(tous.map(x=>x[c]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr",{numeric:true}));
+ if(!touche.equipes){const v=col("equipe");if(v.length)$("equipes").value=v.join("\n")}
+}
+const lignes=id=>[...new Set($(id).value.split("\n").map(x=>x.trim()).filter(Boolean))];
+
+// ---------- Dates des sprints (conservées par nom de colonne) ----------
+let dates=memo("dates")||{};
+const capa=memo("capa")||{}; // capacité en points, par nom de colonne
+const nomEquipe=()=>$("nom-equipe").value.trim();
+const lireCapa=n=>{const v=parseFloat(capa[n]);return v>=0?v:null};
+const jour=iso=>Date.parse(iso+"T00:00:00Z")/864e5,versIso=n=>new Date(n*864e5).toISOString().slice(0,10),fr=iso=>iso.split("-").reverse().join("/");
+// Calcul du PI : chaque sprint commence N semaines après le précédent et finit le dernier jour ouvré avant le suivant
+const pi=memo("pi")||{};
+const estIP=n=>/(^|[^a-z0-9])ip($|[^a-z0-9])/.test(norm(n));
+const semaines=v=>{const n=Number(v);return Number.isInteger(n)&&n>=1&&n<=12?n:0};
+function calculer(){
+ const l=lignes("iterations"),manque=[];
+ if(!pi.debut)manque.push("le début du PI");
+ if(l.some(n=>!estIP(n))&&!semaines(pi.sprint))manque.push("la durée d'un sprint");
+ if(l.some(estIP)&&!semaines(pi.ip))manque.push("la durée du sprint IP");
+ if(!manque.length&&!pi.manuel){
+  let a=jour(pi.debut);
+  for(const n of l){const suite=a+7*semaines(estIP(n)?pi.ip:pi.sprint);let z=suite-1;
+   while([0,6].includes(new Date(z*864e5).getUTCDay()))z--;
+   dates[n]={debut:versIso(a),fin:versIso(z)};a=suite}
+  memo("dates",dates)}
+ $("pi-etat").textContent=manque.length?`Pour calculer les dates, indique ${manque.join(", ").replace(/, ([^,]*)$/," et $1")} (durées de 1 à 12 semaines entières).`
+  :pi.manuel?"Dates corrigées à la main. Modifier un des trois champs ci-dessus recalcule tout.":"Dates calculées. Tu peux corriger chaque date ci-dessous.";
+}
+function afficherDates(){
+ const z=$("dates");z.replaceChildren();
+ for(const t of ["Sprint","Début","Fin","Capacité (points)"]){const e=document.createElement("span");e.className="soft";e.textContent=t;z.append(e)}
+ for(const n of lignes("iterations")){
+  const b=document.createElement("b");b.textContent=n;z.append(b);
+  for(const k of ["debut","fin"]){const i=document.createElement("input");i.type="date";i.max="2099-12-31";i.value=(dates[n]||{})[k]||"";i.setAttribute("aria-label",`${n}, ${k==="debut"?"début":"fin"}`);
+   i.onchange=()=>{dates[n]={...dates[n],[k]:i.value};memo("dates",dates);pi.manuel=true;memo("pi",pi);calculer();maj()};z.append(i)}
+  const c=document.createElement("input");c.type="number";c.min="0";c.step="any";c.inputMode="decimal";c.value=capa[n]??"";c.setAttribute("aria-label",`${n}, capacité en points`);
+  c.oninput=()=>{capa[n]=c.value;memo("capa",capa);maj();if(relu)afficherRelecture()};z.append(c)}
+}
+for(const k of ["debut","sprint","ip"]){$("pi-"+k).value=pi[k]||"";$("pi-"+k).oninput=()=>{pi[k]=$("pi-"+k).value;pi.manuel=false;memo("pi",pi);calculer();afficherDates();maj()}}
+
+// ---------- Construction de la scène ----------
+const W=210,H=98,G=14,FS=14,LH=1.15;
+const ctx=document.createElement("canvas").getContext("2d");
+const large=(s,fs)=>{ctx.font=`${fs}px Helvetica, Arial, sans-serif`;return ctx.measureText(s).width};
+function couper(txt,max,nb){
+ const out=[];let cur="";
+ for(let mot of txt.split(/\s+/).filter(Boolean)){
+  while(large(mot,FS)>max){if(cur){out.push(cur);cur=""}let n=mot.length;while(n>1&&large(mot.slice(0,n),FS)>max)n--;out.push(mot.slice(0,n));mot=mot.slice(n)}
+  const e=cur?cur+" "+mot:mot;if(large(e,FS)>max){out.push(cur);cur=mot}else cur=e}
+ if(cur)out.push(cur);
+ if(out.length>nb){out.length=nb;let d=out[nb-1];while(d&&large(d+"…",FS)>max)d=d.slice(0,-1);out[nb-1]=d.trimEnd()+"…"}
+ return out;
+}
+// Nom raccourci si besoin pour laisser la place à la fin (capacité, total)
+const libelle=(nom,fin,place)=>couper(nom,(place-large(fin,20))*FS/20,1)[0]+fin;
+const titreEquipe=n=>texte(n,0,-56,28,{locked:true,customData:{nomEquipe:n}});
+// Epic vide à copier/coller : son texte est relu pour retrouver clé, points, équipe et titre
+const MODELE="CLÉ · ? pts\nTitre de l'epic";
+function modele(y,bande){
+ const w=W+2*G,x=-40-bande-w,t=TYPES.feature;
+ const c=base("rectangle",x+G,y+TETE_M+G,W,H,{strokeColor:t.trait,backgroundColor:t.fond,customData:{cle:"",type:"feature",titre:"",points:"",equipe:"",modele:true}});
+ const tx=texte(MODELE,c.x+5,c.y+5,FS,{containerId:c.id});c.boundElements.push({type:"text",id:tx.id});
+ const n=texte("Epic vide à copier",0,y+12,18,{textAlign:"center",strokeColor:t.trait,locked:true});n.x=x+(w-n.width)/2;
+ return[base("rectangle",x,y,w,TETE_M+H+2*G,{strokeColor:t.trait,strokeStyle:"dashed",locked:true,customData:{zone:"modele",nom:"Modèle"}}),n,c,tx];
+}
+const TETE_M=36;
+let compteur=0;
+const alea=()=>Math.floor(Math.random()*2**31);
+const base=(type,x,y,w,h,o={})=>({id:`pi-${++compteur}-${alea().toString(36)}`,type,x,y,width:w,height:h,angle:0,strokeColor:"#1e1e1e",backgroundColor:"transparent",fillStyle:"solid",strokeWidth:1,strokeStyle:"solid",roughness:0,opacity:100,groupIds:[],frameId:null,roundness:null,seed:alea(),version:1,versionNonce:alea(),isDeleted:false,boundElements:[],updated:Date.now(),link:null,locked:false,...o});
+const texte=(s,x,y,fs,o={})=>{const l=s.split("\n");return base("text",x,y,Math.max(...l.map(a=>large(a,fs))),l.length*fs*LH,{text:s,originalText:s,fontSize:fs,fontFamily:2,textAlign:"left",verticalAlign:"top",containerId:null,autoResize:true,lineHeight:LH,...o})};
+
+function construire(){
+ compteur=0;
+ const alertes=[],vus=new Map(),liste=[];let sansCle=0,doublons=0;
+ for(const t of ["besoin","feature"])for(const x of tickets(t)){
+  if(!x.cle&&!x.titre){sansCle++;continue}
+  if(x.cle&&vus.has(x.cle)){doublons++;continue}
+  if(x.cle)vus.set(x.cle,x);liste.push(x)}
+ // Besoins : déploiements, puis développements par WSJF décroissant, puis assistance. À égalité, ordre du CSV
+ const poids=x=>{const n=parseFloat(x.wsjf.replace(/\s/g,"").replace(",","."));return Number.isNaN(n)?-Infinity:n};
+ const tries=liste.filter(x=>x.type==="besoin"),avecWsjf=x=>x.rang===DEV||x.rang===INCONNU;
+ for(const x of tries){x.rang=genre(x.genre);if(!avecWsjf(x))x.wsjf=""}
+ tries.sort((a,b)=>{const p=poids(a),q=poids(b);return a.rang-b.rang||(p===q?0:q-p)});
+ liste.splice(0,tries.length,...tries);
+ const inconnus=tries.filter(x=>x.rang===INCONNU),sans=tries.filter(x=>avecWsjf(x)&&poids(x)===-Infinity).length;
+ if(tries.length&&!etat.besoin.map.genre)alertes.push("Aucune colonne « Type de besoin » : les besoins sont triés par WSJF seulement.");
+ else if(inconnus.length)alertes.push(`${inconnus.length} besoin(s) de type inconnu, placé(s) entre développement et assistance : ${inconnus.slice(0,5).map(x=>`${x.cle||x.titre} (${x.genre||"vide"})`).join(", ")}${inconnus.length>5?"…":""}`);
+ if(sans)alertes.push(`${sans} besoin(s) sans WSJF, placé(s) après les autres du même type.`);
+ const parId=new Map(liste.filter(x=>x.id).map(x=>[x.id,x]));
+ const trouver=r=>vus.get(r)||parId.get(r);
+ if(sansCle)alertes.push(`${sansCle} ligne(s) sans clé ni titre ignorée(s).`);
+ if(doublons)alertes.push(`${doublons} ticket(s) en double ignoré(s) (même clé).`);
+ for(const t in TYPES)if(etat[t]&&!etat[t].map.cle)alertes.push(`${TYPES[t].nom} : choisis la colonne « Clé », sinon aucun lien ne peut être tracé.`);
+ const parBesoin=$("rangees").value==="besoin",besoins=liste.filter(x=>x.type==="besoin"),auto=$("placer").checked;
+ const it=lignes("iterations"),eq=parBesoin?[]:lignes("equipes");
+ if(!it.length)it.push("Sprint 1");if(!parBesoin&&!eq.length)eq.push("Équipe 1");
+ // Rangées : un besoin chacune (+ une rangée « sans besoin »), ou une équipe chacune. Case 0 = besoins, case 1 = epics à placer (sur la ligne de leur besoin), puis les sprints.
+ const rangs=parBesoin?[...besoins.map(x=>({besoin:x})),{nom:"Sans besoin"}]:eq.map(nom=>({nom}));
+ const cases=rangs.map(()=>[[],[],...it.map(()=>[])]),bac={besoin:[],feature:[]};
+ const ne=eq.map(norm),origines=it.map(()=>new Set());
+ const motifs=it.map(n=>new RegExp("(^|[^a-z0-9])"+norm(n).replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"($|[^a-z0-9])"));
+ const colonne=v=>{const n=norm(v);if(!n)return-1;const e=it.findIndex(x=>norm(x)===n);const j=e>=0?e:motifs.findIndex(m=>m.test(n));if(j>=0)origines[j].add(v);return j};
+ const suivis=rangs.map(()=>0);
+ for(const x of liste){
+  let i;
+  if(parBesoin){const p=x.type==="besoin"?x:x.parent.map(trouver).find(c=>c&&c.type==="besoin");i=p?besoins.indexOf(p):rangs.length-1;if(x.type==="feature")suivis[i]++}
+  else i=ne.indexOf(norm(x.equipe));
+  if(x.type==="besoin"){if(i>=0&&(parBesoin||auto))cases[i][0].push(x);else bac.besoin.push(x);continue}
+  const j=auto?colonne(x.iteration):-1;
+  if(i>=0&&j>=0)cases[i][j+2].push(x);else if(parBesoin)cases[i][1].push(x);else bac.feature.push(x)}
+ const PAR_LIGNE=6,attente=bac.besoin.length+bac.feature.length+cases.reduce((n,l)=>n+l[1].length,0);
+ origines.forEach((o,j)=>{if(o.size>1)alertes.push(`« ${it[j]} » regroupe plusieurs sprints Jira : ${[...o].slice(0,4).join(", ")}. Vérifie qu'ils sont du même PI.`)});
+ if(parBesoin&&etat.besoin&&etat.feature){const n=suivis[rangs.length-1];if(n)alertes.push(`${n} epic(s) sans besoin retrouvé : vérifie la colonne « Besoin parent ».`)}
+ const el=[],cartes=[];let basBac=0;
+ // Bandeau vertical des types de besoin, à gauche de la colonne Besoins
+ const BANDE=parBesoin&&besoins.length&&etat.besoin.map.genre?44:0;
+ const TETE=50,MARGE=parBesoin?0:190,nb=parBesoin?1:2;
+ // Hauteur uniforme : RANGEES cartes partout ; une case trop pleine élargit sa colonne au lieu de grandir
+ const RANGEES=2,LARGEUR=3,plein=j=>Math.max(0,...cases.map(l=>l[j].length)),mini=j=>Math.ceil(plein(j)/RANGEES);
+ const ncol=[Math.max(nb,mini(0)),Math.max(Math.min(PAR_LIGNE,plein(1)),mini(1)),...it.map((_,j)=>Math.max(LARGEUR,mini(j+2)))];
+ const cols=["Besoins","À placer",...it],larg=ncol.map(n=>n?n*(W+G)+G:0);
+ // La colonne « À placer » (case 1) est dessinée tout à gauche, détachée de la grille
+ const dec=larg.map((_,j)=>j===1?-BANDE-larg[1]-40:larg.slice(0,j).reduce((a,b)=>a+b,0)-(j>1?larg[1]:0));
+ const hauts=cases.map(()=>RANGEES*(H+G)+G);
+ const hGrille=TETE+hauts.reduce((a,b)=>a+b,0);
+ const poser=(x,px,py)=>{x.x=px;x.y=py;cartes.push(x)};
+ // Mode équipe : zone « à placer » à gauche de la grille, chaque besoin suivi de ses epics sur la même ligne
+ if(bac.besoin.length+bac.feature.length){
+  const groupes=bac.besoin.map(b=>({b,f:[]})),seuls=[];
+  for(const x of bac.feature){const p=x.parent.map(trouver).find(c=>c&&c.type==="besoin"),g=groupes.find(g=>g.b===p);(g?g.f:seuls).push(x)}
+  if(seuls.length)groupes.push({b:null,f:seuls});
+  const nf=Math.min(PAR_LIGNE,Math.max(...groupes.map(g=>g.f.length))),w=(1+nf)*(W+G)+G,x0=-w-40;let yy=TETE+G/2;
+  groupes.forEach((g,k)=>{
+   if(k)el.push(base("line",x0+G,yy-G/2,w-2*G,0,{points:[[0,0],[w-2*G,0]],lastCommittedPoint:null,startBinding:null,endBinding:null,startArrowhead:null,endArrowhead:null,strokeColor:"#ced4da",locked:true}));
+   if(g.b)poser(g.b,x0+G,yy);else el.push(texte("Autres epics",x0+G,yy+G,18,{strokeColor:"#868e96",locked:true}));
+   g.f.forEach((x,i)=>poser(x,x0+G+(1+i%nf)*(W+G),yy+Math.floor(i/nf)*(H+G)));
+   yy+=Math.max(1,Math.ceil(g.f.length/(nf||1)))*(H+G)});
+  basBac=yy;
+  el.unshift(base("rectangle",x0,0,w,Math.max(hGrille,yy),{strokeColor:"#1971c2",strokeStyle:"dashed",locked:true,customData:{zone:"aplacer",nom:"À placer"}}));
+  el.push(texte(`À placer (${bac.besoin.length+bac.feature.length})`,x0+G,13,20,{locked:true}));
+  }
+ // Grille équipes × itérations
+ const gx=MARGE;
+ cols.forEach((n,j)=>{if(!larg[j])return;el.push(base("rectangle",gx+dec[j],0,larg[j],TETE,{backgroundColor:["#fff3bf","#d0ebff"][j]||"#e9ecef",strokeColor:j===1?"#1971c2":"#868e96",strokeStyle:j===1?"dashed":"solid",locked:true}));
+  // Nom centré sur la colonne, début à gauche, fin à droite
+  const d=j>1&&dates[n]||{},place=larg[j]-2*G-(d.debut||d.fin?2*(large("00/00/0000",16)+G):0),cp=j>1?lireCapa(n):null,t=texte(libelle(n,cp===null?"":` · capa ${ecrire(cp)} pts`,place),0,13,20,{textAlign:"center",locked:true,...(j>1?{customData:{titre:n,place,capacite:cp}}:{})});
+  t.x=gx+dec[j]+(larg[j]-t.width)/2;el.push(t);
+  if(d.debut)el.push(texte(fr(d.debut),gx+dec[j]+G,16,16,{strokeColor:"#495057",locked:true}));
+  if(d.fin){const z=texte(fr(d.fin),0,16,16,{textAlign:"right",strokeColor:"#495057",locked:true});z.x=gx+dec[j]+larg[j]-G-z.width;el.push(z)}});
+ if(nomEquipe())el.push(titreEquipe(nomEquipe()));
+ it.forEach((n,j)=>{const c=lireCapa(n),t=cases.reduce((a,l)=>a+l[j+2].reduce((b,x)=>b+(x.type==="feature"&&nombre(x.points)||0),0),0);
+  if(c!==null&&t>c)alertes.push(`« ${n} » : ${ecrire(t)} pts déjà placés pour une capacité de ${ecrire(c)} pts.`)});
+ it.forEach((n,j)=>{const d=dates[n]||{},v=dates[it[j-1]]||{};
+  if(d.debut&&d.fin&&d.fin<d.debut)alertes.push(`« ${n} » : la date de fin est avant la date de début.`);
+  if(d.debut&&v.fin&&d.debut<=v.fin)alertes.push(`« ${n} » commence avant la fin de « ${it[j-1]} ».`)});
+ let y=TETE;
+ rangs.forEach((g,i)=>{
+  if(!parBesoin){el.push(base("rectangle",0,y,MARGE,hauts[i],{backgroundColor:"#e9ecef",strokeColor:"#868e96",locked:true}));
+   el.push(texte(couper(g.nom,(MARGE-2*G)*FS/18,5).join("\n"),G,y+G,18,{locked:true}))}
+  cols.forEach((_,j)=>{if(!larg[j])return;el.push(base("rectangle",gx+dec[j],y,larg[j],hauts[i],{strokeColor:j===1?"#1971c2":"#868e96",strokeStyle:j===1?"dashed":"solid",locked:true,customData:{zone:["besoins","aplacer"][j]||"sprint",nom:cols[j],...(parBesoin?(g.besoin?{besoin:{cle:g.besoin.cle,titre:g.besoin.titre}}:{}):{equipe:g.nom})}}));
+   const nc=ncol[j],d=j===1?nc-Math.min(nc,cases[i][j].length):0;cases[i][j].forEach((x,k)=>poser(x,gx+dec[j]+G+(d+k%nc)*(W+G),(parBesoin&&!j?y+(hauts[i]-H)/2:y+G+Math.floor(k/nc)*(H+G))))});
+  if(parBesoin&&g.nom)el.push(texte(g.nom,gx+G,y+(hauts[i]-18*LH)/2,18,{strokeColor:"#868e96",locked:true}));
+  y+=hauts[i]});
+ if(BANDE)for(let i=0,yb=TETE;i<besoins.length;){
+  const g=besoins[i].rang;let n=i,h=0;while(n<besoins.length&&besoins[n].rang===g)h+=hauts[n++];
+  el.push(base("rectangle",-BANDE,yb,BANDE,h,{backgroundColor:"#fff3bf",strokeColor:"#868e96",locked:true,customData:{bande:GENRES[g][1]}}));
+  const t=texte(GENRES[g][1],0,0,20,{textAlign:"center",angle:3*Math.PI/2,locked:true});t.x=-BANDE/2-t.width/2;t.y=yb+h/2-t.height/2;el.push(t);
+  yb+=h;i=n}
+ // « Non engagé » : sous la grille, même largeur, de quoi descendre deux besoins avec leurs epics
+ const droite=gx+dec[dec.length-1]+larg[larg.length-1],ny=hGrille+40,nh=TETE+2*RANGEES*(H+G)+G;
+ el.push(base("rectangle",0,ny,droite,nh,{strokeColor:"#495057",strokeStyle:"dashed",locked:true,customData:{zone:"nonengage",nom:"Non engagé"}}),base("rectangle",0,ny,droite,TETE,{backgroundColor:"#dee2e6",strokeColor:"#495057",strokeStyle:"dashed",locked:true}));
+ const tn=texte("Non engagé",0,ny+13,20,{textAlign:"center",locked:true,customData:{titre:"Non engagé",place:droite-2*G}});tn.x=(droite-tn.width)/2;el.push(tn);
+ el.push(...modele(Math.max(ny,basBac+40),BANDE));
+ // Zones libres à droite, empilées sur toute la hauteur du board
+ const ZONES=[["Objectifs","#d3f9d8","#2f9e44"],["Risques","#ffe3e3","#e03131"],["Dépendances","#c3fae8","#0c8599"]];
+ const zx=droite+40,zw=3*(W+G)+G,zh=(ny+nh)/ZONES.length;
+ ZONES.forEach(([n,fond,trait],i)=>{
+  el.push(base("rectangle",zx,i*zh,zw,zh,{strokeColor:trait,locked:true}),base("rectangle",zx,i*zh,zw,TETE,{backgroundColor:fond,strokeColor:trait,locked:true}));
+  const t=texte(n,0,i*zh+13,20,{textAlign:"center",locked:true});t.x=zx+(zw-t.width)/2;el.push(t)});
+ // Cartes (les flèches passent dessous, pour garder les titres lisibles)
+ const debut=el.length;
+ const jira=$("jira").value.trim().replace(/\/+$/,""),okJira=/^https?:\/\//i.test(jira);
+ for(const x of cartes){
+  const tete=couper([x.cle,x.points&&x.points+" pts",x.wsjf?"WSJF "+x.wsjf:x.type==="besoin"&&x.rang!==INCONNU&&GENRES[x.rang][1],parBesoin&&x.type==="feature"&&x.equipe].filter(Boolean).join(" · "),W-12,1),corps=couper(x.titre,W-12,5-tete.length);
+  const r=base("rectangle",x.x,x.y,W,H,{strokeColor:TYPES[x.type].trait,backgroundColor:TYPES[x.type].fond,customData:{cle:x.cle,type:x.type,titre:x.titre,points:x.points,equipe:x.equipe,...(x.type==="feature"?{parent:x.parent.map(trouver).find(c=>c&&c.type==="besoin")?.cle||""}:{}),...(x.type==="besoin"?{genre:x.rang===INCONNU?x.genre:GENRES[x.rang][1]}:{})},link:okJira&&x.cle?`${jira}/browse/${encodeURIComponent(x.cle)}`:null});
+  const tx=texte([...tete,...corps].join("\n"),x.x+5,x.y+5,FS,{containerId:r.id,originalText:[tete.join(" "),corps.join(" ")].filter(Boolean).join("\n")});
+  r.boundElements.push({type:"text",id:tx.id});x.rect=r;el.push(r,tx)}
+ // Flèches
+ const faites=new Set();let nDeps=0;const absents=new Set();
+ const bord=(a,b)=>{const ax=a.x+W/2,ay=a.y+H/2,dx=b.x+W/2-ax,dy=b.y+H/2-ay,k=Math.min(dx?(W/2+4)/Math.abs(dx):9e9,dy?(H/2+4)/Math.abs(dy):9e9);return[ax+dx*k,ay+dy*k]};
+ const fleche=(a,b,genre,o)=>{const k=genre+a.rect.id+">"+b.rect.id;if(a===b||faites.has(k))return false;faites.add(k);
+  const p=bord(a,b),q=bord(b,a),f=base("arrow",p[0],p[1],Math.abs(q[0]-p[0]),Math.abs(q[1]-p[1]),{points:[[0,0],[q[0]-p[0],q[1]-p[1]]],lastCommittedPoint:null,startBinding:{elementId:a.rect.id,focus:0,gap:4},endBinding:{elementId:b.rect.id,focus:0,gap:4},startArrowhead:null,endArrowhead:"arrow",elbowed:false,...o});
+  a.rect.boundElements.push({type:"arrow",id:f.id});b.rect.boundElements.push({type:"arrow",id:f.id});el.splice(debut,0,f);return true};
+ const chercher=r=>{const c=trouver(r);if(!c)absents.add(r);return c};
+ if($("deps").checked)for(const x of cartes){
+  for(const r of x.bloque){const c=chercher(r);if(c&&fleche(x,c,"d",{strokeColor:"#e03131",strokeWidth:2}))nDeps++}
+  for(const r of x.bloquePar){const c=chercher(r);if(c&&fleche(c,x,"d",{strokeColor:"#e03131",strokeWidth:2}))nDeps++}}
+ if(absents.size)alertes.push(`${absents.size} ticket(s) lié(s) absent(s) des CSV, donc sans flèche : ${[...absents].slice(0,5).join(", ")}${absents.size>5?"…":""}`);
+ return{el,cartes,alertes,nDeps,places:cartes.length-attente};
+}
+function apercu(el){
+ const NS="http://www.w3.org/2000/svg",s=document.createElementNS(NS,"svg");
+ const fixes=el.filter(e=>!e.points),X=Math.max(...fixes.map(e=>e.x+e.width)),Y=Math.max(...fixes.map(e=>e.y+e.height)),Y0=Math.min(...fixes.map(e=>e.y)),X0=Math.min(...fixes.map(e=>e.x));
+ s.setAttribute("viewBox",`${X0-10} ${Y0-10} ${X-X0+20} ${Y-Y0+20}`);s.setAttribute("role","img");s.setAttribute("aria-label","Aperçu du board");
+ const add=(n,a,t)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(t!==undefined)e.textContent=t;s.append(e)};
+ for(const e of el){
+  if(e.type==="rectangle")add("rect",{x:e.x,y:e.y,width:e.width,height:e.height,fill:e.backgroundColor==="transparent"?"none":e.backgroundColor,stroke:e.strokeColor,"stroke-width":2,"stroke-dasharray":e.strokeStyle==="dashed"?"10 8":"none"});
+  else if(e.type==="text")e.text.split("\n").forEach((l,i)=>add("text",{x:e.x,y:e.y+e.fontSize*(.95+i*LH),"font-size":e.fontSize,"font-family":"Helvetica,Arial,sans-serif",fill:e.strokeColor,...(e.angle?{transform:`rotate(${e.angle*180/Math.PI} ${e.x+e.width/2} ${e.y+e.height/2})`}:{})},l));
+  else add("line",{x1:e.x,y1:e.y,x2:e.x+e.points[1][0],y2:e.y+e.points[1][1],stroke:e.strokeColor,"stroke-width":e.type==="arrow"?3:1})}
+ $("apercu").replaceChildren(s);
+}
+function maj(){
+ for(const t in TYPES)if(etat[t]){const s=$("s-"+t);s.className="state soft";s.textContent=`${etat[t].nom} : ${etat[t].lignes.length} ligne(s) lue(s). Vérifie les colonnes ci-dessous.`}
+ const ok=etat.besoin||etat.feature,b=$("bilan");
+ $("telecharger").disabled=!ok;$("apercu").hidden=!ok;
+ if(!ok){scene=null;b.textContent="Importe au moins un fichier CSV.";return}
+ const r=construire();scene=r.el;b.replaceChildren();
+ const n=t=>r.cartes.filter(x=>x.type===t).length,p=document.createElement("p");
+ p.textContent=`${n("besoin")} besoin(s), ${n("feature")} epic(s). ${r.places} déjà placé(s), ${r.cartes.length-r.places} à placer. ${r.nDeps} dépendance(s).`;b.append(p);
+ if(r.alertes.length){const u=document.createElement("ul");for(const a of r.alertes){const l=document.createElement("li");l.textContent=a;u.append(l)}b.append(u)}
+ $("telecharger").disabled=!r.cartes.length;
+ apercu(r.el);
+}
+const suffixe=n=>{const v=norm(n).replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"");return v?v+"_":""};
+const dateJour=()=>{const j=new Date(),p=n=>String(n).padStart(2,"0");return`${j.getFullYear()}-${p(j.getMonth()+1)}-${p(j.getDate())}`};
+function enregistrer(txt,nom,type){
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=nom;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$("telecharger").onclick=()=>{
+ const d={type:"excalidraw",version:2,source:"pilote",elements:scene,appState:{gridSize:null,viewBackgroundColor:"#ffffff"},files:{}};
+ enregistrer(JSON.stringify(d),`board_PI_${suffixe(nomEquipe())}${dateJour()}.excalidraw`,"application/json")};
+$("equipes").oninput=()=>{touche.equipes=true;memo("equipes",$("equipes").value);maj()};
+$("iterations").oninput=()=>{memo("colonnes",$("iterations").value);calculer();afficherDates();maj()};
+const montrer=()=>{const e=$("rangees").value==="equipe";$("z-equipes").hidden=!e;$("aide-capa").textContent=e?"La capacité est celle de toutes les équipes réunies.":"La capacité est celle de l'équipe. Elle est comparée aux points des epics de chaque sprint."};
+$("rangees").onchange=()=>{memo("rangees",$("rangees").value);montrer();maj()};
+for(const id of ["placer","deps"])$(id).onchange=maj;
+$("jira").oninput=()=>{memo("jira",$("jira").value);maj()};
+$("equipes").value="Équipe 1\nÉquipe 2\nÉquipe 3";
+$("iterations").value=memo("colonnes")||"Sprint 1\nSprint 2\nSprint 3\nSprint 4\nSprint IP";
+{const v=memo("equipes");if(v){$("equipes").value=v;touche.equipes=true}}
+if(memo("rangees")==="equipe")$("rangees").value="equipe";montrer();
+$("jira").value=memo("jira")||"";
+$("nom-equipe").value=memo("nom-equipe")||"";
+$("nom-equipe").oninput=()=>{memo("nom-equipe",$("nom-equipe").value);maj();if(relu)afficherRelecture()};
+calculer();afficherDates();
+// ---------- Relecture d'un board ----------
+let relu=null;
+const nombre=v=>{const n=parseFloat(String(v??"").replace(/\s/g,"").replace(",","."));return Number.isNaN(n)?null:n};
+const ecrire=n=>String(Math.round(n*100)/100).replace(".",",");
+// Ce qui est écrit sur la carte : 1re ligne « CLÉ · 5 pts · Équipe », puis le titre
+function lireCarte(txt){
+ const l=txt.split("\n").map(x=>x.trim()).filter(Boolean),tete=l[0]||"";
+ const cle=(tete.match(/(^|[^\p{L}\d])(\p{Lu}[\p{Lu}\d_]*-\d+)(?![\p{L}\d])/u)||[])[2]||"",pts=(tete.match(/(\d+(?:[.,]\d+)?)\s*(?:pts?|points?)(?![\p{L}])/iu)||[])[1]??null;
+ const reste=tete.replace(cle,"").replace(/(\d+(?:[.,]\d+)?|\?)?\s*(?:pts?|points?)(?![\p{L}])/iu,"").split("·").map(x=>x.trim()).filter(x=>x&&norm(x)!=="cle");
+ const corps=l.slice(1).join(" "),seul=l.length<2;
+ return{cle,pts,equipe:seul?"":reste.join(" · "),titre:(seul?reste.join(" "):corps).replace(/^Titre de l'epic$/,"")};
+}
+function relire(d){
+ if(d?.type!=="excalidraw"||!Array.isArray(d.elements))throw Error("ce n'est pas un board Excalidraw enregistré en .excalidraw.");
+ const vivants=d.elements.filter(e=>!e.isDeleted&&e.customData),zones=vivants.filter(e=>e.customData.zone),textes=new Map(d.elements.filter(e=>!e.isDeleted&&e.type==="text"&&e.containerId).map(e=>[e.containerId,e.originalText||e.text||""]));
+ const vides=[],modifs=[],cartes=[];
+ for(const e of vivants){
+  if(e.customData.cle===undefined)continue;
+  const k={...e.customData},t=textes.get(e.id)||"";
+  if(k.modele){
+   if(!t.trim()||norm(t)===norm(MODELE)){vides.push(e);continue}
+   const lu=lireCarte(t);Object.assign(k,{cle:lu.cle,points:lu.pts??"",equipe:lu.equipe,titre:lu.titre});
+  }else if(k.type==="feature"&&k.cle){
+   const p=lireCarte(t).pts;if(p!==null&&nombre(p)!==nombre(k.points)){modifs.push(`${k.cle} (${k.points||"aucun"} → ${p})`);k.points=p}}
+  cartes.push({...e,customData:k})}
+ if(!zones.length)throw Error("ce board vient d'une ancienne version de la page. Refais la conversion pour pouvoir le relire.");
+ // Besoin d'une epic : celui posé sur la même ligne, colonne « Besoins » ; null si la position ne le dit pas
+ const besoinDe=c=>{
+  const cx=c.x+c.width/2,cy=c.y+c.height/2,dans=(z,x,y)=>x>=z.x&&x<z.x+z.width&&y>=z.y&&y<z.y+z.height;
+  const ici=zones.find(z=>dans(z,cx,cy)),l=zones.find(z=>z.customData.zone==="besoins"&&cy>=z.y&&cy<z.y+z.height);
+  if(!l||l.customData.equipe||ici&&!["sprint","aplacer","besoins"].includes(ici.customData.zone))return null;
+  const b=cartes.find(e=>e.customData.type==="besoin"&&dans(l,e.x+e.width/2,e.y+e.height/2));
+  return b?{cle:b.customData.cle,titre:b.customData.titre}:l.customData.besoin||{cle:"",titre:""}};
+ // Sprints dans l'ordre du board, de gauche à droite
+ const sprints=[...new Set(zones.filter(z=>z.customData.zone==="sprint").sort((a,b)=>a.x-b.x).map(z=>z.customData.nom))];
+ const parTicket=new Map(),pb={double:[],cheval:[],conflit:[],hors:[],sans:[],modifs,vides:0};
+ const dansModele=e=>zones.some(z=>z.customData.zone==="modele"&&e.x+e.width/2>=z.x&&e.x+e.width/2<z.x+z.width&&e.y+e.height/2>=z.y&&e.y+e.height/2<z.y+z.height);
+ pb.vides=vides.filter(e=>!dansModele(e)).length;
+ for(const c of cartes){const b=c.customData.modele?besoinDe(c):null,n=c.customData.cle||(c.customData.titre?c.customData.titre+"|"+(b?b.cle||b.titre:""):c.id);parTicket.set(n,[...(parTicket.get(n)||[]),c])}
+ const SEUIL=W/4; // un débordement de moins d'un quart de carte est une carte mal posée, pas un second sprint
+ const items=[...parTicket].map(([,copies])=>{
+  const k=copies[0].customData,nom=k.cle||k.titre||"epic sans titre",epic=k.type==="feature",lieux=[];
+  for(const c of copies){
+   const cx=c.x+c.width/2,cy=c.y+c.height/2,ligne=zones.filter(z=>z.customData.zone!=="modele"&&cy>=z.y&&cy<z.y+z.height);
+   const couverts=epic?ligne.filter(z=>z.customData.zone==="sprint"&&Math.min(c.x+c.width,z.x+z.width)-Math.max(c.x,z.x)>=SEUIL):[];
+   const centre=ligne.find(z=>cx>=z.x&&cx<z.x+z.width);
+   if(couverts.length)lieux.push(...couverts);else if(centre)lieux.push(centre)}
+  const q=lieux.map(z=>z.customData),sp=q.filter(z=>z.zone==="sprint").sort((a,b)=>sprints.indexOf(a.nom)-sprints.indexOf(b.nom));
+  // Les points comptent dans le dernier sprint où se trouve le ticket
+  const fin=sp[sp.length-1],lieu=fin||q[0],debut=sp[0];
+  const besoin=epic?copies.map(besoinDe).find(Boolean)||null:null;
+  if(!lieu)pb.hors.push(nom);
+  if(fin&&debut.nom!==fin.nom)pb.cheval.push(`${nom} (${debut.nom} à ${fin.nom})`);
+  else if(copies.length>1)pb.double.push(nom);
+  if(fin&&q.some(z=>z.zone==="nonengage"))pb.conflit.push(nom);
+  const pts=epic?nombre(k.points):null;if(epic&&pts===null)pb.sans.push(nom);
+  return{...k,pts,zone:lieu?lieu.zone:"hors",lieu:lieu?lieu.nom:"Hors grille",debut:fin?debut.nom:"",besoin,equipe:fin&&fin.equipe||k.equipe||""}});
+ const duBoard=vivants.find(e=>e.customData.nomEquipe)?.customData.nomEquipe||"",capaBoard={};
+ for(const e of vivants)if(e.customData.titre&&e.customData.capacite!=null)capaBoard[e.customData.titre]=e.customData.capacite;
+ const autre=()=>duBoard&&nomEquipe()&&norm(duBoard)!==norm(nomEquipe());
+ return{d,items,pb,sprints,autre,equipe:()=>autre()?duBoard:nomEquipe()||duBoard,capacite:n=>autre()?capaBoard[n]??null:lireCapa(n)??capaBoard[n]??null};
+}
+function afficherRelecture(){
+ const{items,pb,sprints}=relu,ep=items.filter(x=>x.type==="feature"),eq=[...new Set(ep.map(x=>x.equipe).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr",{numeric:true}));
+ const sansEq=eq.length&&ep.some(x=>!x.equipe),tousEq=[...eq,...(sansEq?[""]:[])],cols=tousEq.length>1?tousEq:[],avecCapa=sprints.some(n=>relu.capacite(n)!==null);
+ const t=$("t-board");t.replaceChildren();
+ const ligne=(v,tag="td",cl="")=>{const l=document.createElement("tr");l.className=cl;for(const x of v){const c=document.createElement(tag);c.textContent=x;l.append(c)}t.append(l)};
+ const somme=l=>ecrire(l.reduce((n,x)=>n+(x.pts||0),0));
+ const rang=(nom,l,cl,c=null)=>{const n=l.reduce((a,x)=>a+(x.pts||0),0);
+  ligne([nom,l.length,ecrire(n),...(avecCapa?[c===null?"":ecrire(c),c===null?"":ecrire(c-n)]:[]),...cols.map(e=>somme(l.filter(x=>x.equipe===e)))],"td",(cl||"")+(c!==null&&n>c?" trop":""))};
+ ligne(["","Epics","Points",...(avecCapa?["Capacité","Reste"]:[]),...cols.map(e=>e||"Sans équipe")],"th");
+ for(const n of sprints)rang(n,ep.filter(x=>x.zone==="sprint"&&x.lieu===n),"",relu.capacite(n));
+ const capas=sprints.map(relu.capacite);
+ rang("Total engagé",ep.filter(x=>x.zone==="sprint"),"total",capas.every(c=>c!==null)?capas.reduce((a,b)=>a+b,0):null);
+ rang("Non engagé",ep.filter(x=>x.zone==="nonengage"));
+ const reste=ep.filter(x=>!["sprint","nonengage"].includes(x.zone));if(reste.length)rang("Pas encore placé",reste);
+ const a=$("a-board");a.replaceChildren();
+ const dire=(l,m)=>{if(!l.length)return;const e=document.createElement("li");e.textContent=`${l.length} ${m} : ${l.slice(0,8).join(", ")}${l.length>8?"…":""}`;a.append(e)};
+ if(relu.autre()){const e=document.createElement("li");e.textContent=`Ce board est celui de l'équipe « ${relu.equipe()} » : ses propres capacités sont utilisées, pas celles saisies plus haut.`;a.append(e)}
+ dire(sprints.filter(n=>{const c=relu.capacite(n);return c!==null&&ep.filter(x=>x.zone==="sprint"&&x.lieu===n).reduce((t,x)=>t+(x.pts||0),0)>c}),"sprint(s) au-dessus de la capacité");
+ dire(items.filter(x=>x.type==="besoin"&&x.zone==="nonengage").map(x=>x.cle||x.titre),"besoin(s) non engagé(s)");
+ dire(pb.modifs,"epic(s) dont les points ont été modifiés sur le board");
+ if(pb.vides){const e=document.createElement("li");e.textContent=`${pb.vides} copie(s) du modèle non remplie(s), ignorée(s).`;a.append(e)}
+ dire(pb.sans,"epic(s) sans points, comptée(s) pour 0");dire(pb.cheval,"epic(s) sur plusieurs sprints, comptée(s) dans le dernier");dire(pb.conflit,"epic(s) à la fois dans un sprint et dans « Non engagé », comptée(s) dans le sprint");
+ dire(pb.double,"carte(s) en double, comptée(s) une seule fois");dire(pb.hors,"carte(s) hors de la grille");
+ const aj=items.filter(x=>x.modele).sort((x,y)=>!!x.cle-!!y.cle),ta=$("t-ajouts");
+ $("z-ajouts").hidden=!aj.length;ta.replaceChildren();
+ const lg=(v,tag)=>{const l=document.createElement("tr");for(const x of v){const c=document.createElement(tag);c.textContent=x;l.append(c)}ta.append(l)};
+ lg(["Clé","Titre","Besoin","Sprint","Points"],"th");
+ for(const x of aj)lg([x.cle||"à créer",x.titre||"(sans titre)",x.besoin?[x.besoin.cle,x.besoin.titre].filter(Boolean).join(" · ")||"Sans besoin":"à préciser",x.debut&&x.debut!==x.lieu?`${x.debut} à ${x.lieu}`:x.lieu,x.pts===null?"?":ecrire(x.pts)],"td");
+ $("r-board").hidden=false;
+}
+async function chargerBoard(f){
+ const s=$("s-board");
+ try{let d;try{d=JSON.parse(await f.text())}catch{throw Error("dans Excalidraw, utilise « Enregistrer » (fichier .excalidraw), pas l'export en image.")}
+  relu=relire(d);s.className="state soft";s.textContent=`${f.name} : ${relu.items.length} carte(s) relue(s).`;afficherRelecture()}
+ catch(e){relu=null;$("r-board").hidden=true;s.className="state err";s.textContent="Relecture impossible : "+e.message}
+}
+$("f-board").onchange=e=>{const f=e.target.files[0];if(f)chargerBoard(f);e.target.value=""};
+{const z=$("relecture");z.ondragover=e=>{e.preventDefault();z.classList.add("over")};z.ondragleave=()=>z.classList.remove("over");
+ z.ondrop=e=>{e.preventDefault();z.classList.remove("over");const f=e.dataTransfer.files[0];if(f)chargerBoard(f)}}
+$("maj-board").onclick=()=>{
+ const d=structuredClone(relu.d);
+ for(const e of d.elements){const k=e.customData;if(e.isDeleted||e.type!=="text"||!k?.titre||!k.place)continue;
+  const l=relu.items.filter(x=>x.type==="feature"&&["sprint","nonengage"].includes(x.zone)&&x.lieu===k.titre),total=l.reduce((n,x)=>n+(x.pts||0),0),cp=relu.capacite(k.titre),fin=` · ${ecrire(total)}${cp===null?"":" / "+ecrire(cp)} pts`;
+  const nom=libelle(k.titre,fin,k.place),w=large(nom,20),centre=e.x+e.width/2;
+  Object.assign(e,{customData:{...k,capacite:cp},strokeColor:cp!==null&&total>cp?"#e03131":"#1e1e1e",text:nom,originalText:nom,width:w,x:centre-w/2,version:(e.version||1)+1,versionNonce:alea(),updated:Date.now()})}
+ for(const e of d.elements)if(e.customData?.type==="feature"&&e.backgroundColor==="#a5d8ff")Object.assign(e,{backgroundColor:TYPES.feature.fond,strokeColor:TYPES.feature.trait,version:(e.version||1)+1,versionNonce:alea()});
+ // Ancienne zone « Dépendances » violette
+ for(const e of d.elements)if(e.type==="rectangle"&&e.locked&&!e.customData&&e.strokeColor==="#6741d9")Object.assign(e,{strokeColor:"#0c8599",backgroundColor:e.backgroundColor==="#e5dbff"?"#c3fae8":e.backgroundColor,version:(e.version||1)+1,versionNonce:alea()});
+ const zs=d.elements.filter(e=>!e.isDeleted&&e.customData?.zone);
+ if(!zs.some(z=>z.customData.zone==="modele"))d.elements.push(...modele(Math.max(0,...zs.map(z=>z.customData.zone==="nonengage"?z.y:z.customData.zone==="aplacer"?z.y+z.height+40:0)),d.elements.some(e=>e.customData?.bande)?44:0));
+ const ne=relu.equipe();if(ne){d.elements=d.elements.filter(e=>!e.customData?.nomEquipe);d.elements.push(titreEquipe(ne))}
+ enregistrer(JSON.stringify(d),`board_PI_totaux_${suffixe(relu.equipe())}${dateJour()}.excalidraw`,"application/json")};
+$("csv-board").onclick=()=>{
+ const STATUT={sprint:"Engagé",besoins:"Engagé",nonengage:"Non engagé"},c=v=>{v=String(v??"");if(/^[=+@-]/.test(v))v="'"+v;return/[;"\n\r]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
+ const l=[["Clé","Type","Titre","Équipe","Sprint de début","Sprint","Points","Statut","Type de besoin","Besoin parent"],...relu.items.map(x=>[x.cle,x.type==="besoin"?"Besoin":"Epic",x.titre,x.equipe,x.debut,x.zone==="sprint"?x.lieu:"",x.pts===null?"":ecrire(x.pts),STATUT[x.zone]||"À placer",x.genre||"",x.type==="feature"?x.parent||x.besoin?.cle||"":""])];
+ enregistrer("\uFEFF"+l.map(r=>r.map(c).join(";")).join("\r\n"),`board_PI_${suffixe(relu.equipe())}${dateJour()}.csv`,"text/csv")};
+$("demo").onclick=()=>{
+ importer("besoin","Clé de ticket;Résumé;WSJF;Nature\nBES-5;Accompagner les exploitants;;ASSISTANCE\nBES-1;Suivre le niveau des biefs en temps réel;18,5;DEVELOPPEMENT\nBES-2;Planifier les opérations de maintenance;12;DEVELOPPEMENT\nBES-3;Consulter l'historique des alarmes;7,25;DEVELOPPEMENT\nBES-4;Installer la version 2 au PCC;;DEPLOIEMENT PCC\nBES-6;Installer la version 2 sur site;;DEPLOIEMENT","exemple besoins");
+ importer("feature","Clé de ticket;Résumé;Équipe;Sprint;Story Points;Parent key;Bloque\nEPIC-10;Afficher les niveaux sur une carte;Équipe 1;PI 5 - Sprint 1;8;BES-1;EPIC-11\nEPIC-11;Alerter en cas de dépassement de seuil, avec notification par courriel aux exploitants concernés;Équipe 2;PI 5 - Sprint 2;5;BES-1;\nEPIC-12;Créer un calendrier de maintenance;Équipe 3;PI 5 - Sprint 1;13;BES-2;EPIC-13\nEPIC-13;Exporter le planning;Équipe 1;PI 5 - Sprint 3;3;BES-2;\nEPIC-14;Filtrer les alarmes par ouvrage;Équipe 2;PI 5 - Sprint IP;5;BES-3;\nEPIC-15;Archiver les alarmes;;;8;BES-3;","exemple epics")};
+</script>
+</body></html>
