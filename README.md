@@ -41,7 +41,13 @@ six besoins, six epics, des dépendances, un sprint IP.
    board ; ses textes sont relus plus tard pour retrouver clé, points, équipe et titre.
 5. **Relire le board après le PI** : on recharge le fichier `.excalidraw` enregistré depuis
    Excalidraw, et la page recompte les points d'après la position des cartes. Elle écrit
-   les totaux dans les titres de colonnes et sort un CSV prêt à réinjecter dans Jira.
+   les totaux dans les titres de colonnes, et sort **un CSV des epics** prêt à réinjecter
+   dans Jira : une ligne par epic, avec sa clé, son titre, son équipe, le sprint où elle
+   compte, ses points, son statut (engagée, non engagée ou à placer) et son besoin parent.
+   Une epic posée à cheval sur deux sprints est comptée dans le dernier, et le premier de
+   ce chevauchement apparaît dans la colonne « Sprint de début » — la même valeur que
+   « Sprint » quand elle n'en occupe qu'un. **Les besoins n'y figurent pas** : ce sont
+   les epics qui portent l'engagement d'un sprint, et un besoin reste ce qu'il est dans Jira.
 
 ## Ce que la page signale
 
@@ -66,6 +72,9 @@ interne de Jira quand il existe.
 - Une epic posée sur plusieurs sprints compte en totalité dans le dernier.
 - Les capacités saisies dans le fichier de relecture priment si le board vient d'une autre
   équipe que celle réglée dans la page.
+- Le CSV de sortie ne couvre que les epics. Un besoin refusé pour le PI, ou un besoin auquel
+  aucune epic n'a encore été rattachée, ne ressort donc pas dans ce fichier : le board, lui,
+  les montre et les compte.
 - Un board enregistré depuis une version antérieure de la page est refusé avec une
   explication, plutôt que recraché faux.
 - Les flèches de dépendance sont dessinées là où les cartes se trouvent au moment de la
@@ -90,6 +99,7 @@ PIlote turns Jira CSV exports into a PI planning board you can open in Excalidra
 your stories/epics CSVs, let the page guess the columns, build the grid (rows = business
 needs or teams, columns = iterations, with sprint dates and capacity), download the
 `.excalidraw` file, then reload the finished board to get points per sprint, over-capacity
-warnings and a CSV to write back into Jira. It is a single HTML file, no install, no build,
+warnings and an epics-only CSV to write back into Jira (business needs are input, not
+output). It is a single HTML file, no install, no build,
 no network calls: nothing you import ever leaves the browser tab. The interface is in
 French.
