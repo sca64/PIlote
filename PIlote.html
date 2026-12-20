@@ -36,6 +36,24 @@ button.main{background:var(--accent);color:var(--on)}button:disabled{opacity:.45
 table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0}th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}table.texte th,table.texte td{text-align:left;white-space:normal;vertical-align:top}table.texte td:first-child{white-space:nowrap}
 tr.total td{font-weight:700}tr.trop td:nth-child(-n+5){color:var(--err);font-weight:700}
 ul{margin:8px 0;padding-left:20px;font-size:14px}
+#impression{display:none}
+/* Cartes de 9 x 9 cm, centrées dans la zone imprimable quelles que soient les marges du navigateur */
+@media print{
+ body.cartes{background:#fff;color:#111}
+ body.cartes main{display:none}
+ body.cartes #impression{display:block}
+ .feuille{display:grid;justify-content:center;align-content:center;height:min(calc(100vh - 1mm),296mm);min-height:270mm;grid-template-columns:90mm 90mm;grid-template-rows:repeat(3,90mm);break-inside:avoid;break-after:page}
+ .feuille:last-child{break-after:auto}
+ .carte{border:1px dashed #999;padding:4mm;display:flex;flex-direction:column;overflow:hidden;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .carte .haut{display:flex;justify-content:space-between;gap:3mm;align-items:baseline;border-radius:1.5mm;padding:2mm 3mm;font-size:15pt;font-weight:700}
+ .carte .haut span{white-space:nowrap}
+ .carte.besoin,.carte.feature{border-top:1px dashed #999}
+ .carte.besoin .haut{background:#ffec99;border:1px solid #e67700}
+ .carte.feature .haut{background:#d0bfff;border:1px solid #6741d9}
+ .carte .titre{flex:1;min-height:0;overflow:hidden;margin:4mm 0 3mm;font-size:20pt;line-height:1.2;overflow-wrap:anywhere}
+ .carte .titre.long{font-size:16pt}.carte .titre.tres{font-size:13pt}
+ .carte .bas{font-size:12pt;line-height:1.25;max-height:2.5em;overflow:hidden;overflow-wrap:anywhere}
+}
 </style>
 </head>
 <body><main>
@@ -44,6 +62,10 @@ ul{margin:8px 0;padding-left:20px;font-size:14px}
 <div class="row"><button id="demo">Essayer avec des tickets fictifs</button></div>
 
 <div class="two wrap" id="imports"></div>
+<div class="two" style="margin-top:12px">
+<div><button id="imprimer-besoin" disabled>Imprimer les besoins</button></div>
+<div><button id="imprimer-feature" disabled>Imprimer les epics</button></div>
+</div>
 
 <section>
 <h2>Grille du board</h2>
@@ -93,6 +115,7 @@ ul{margin:8px 0;padding-left:20px;font-size:14px}
 </div>
 </section>
 </main>
+<div id="impression"></div>
 <script>
 "use strict";
 const $=id=>document.getElementById(id);
@@ -401,7 +424,7 @@ function construire(){
   for(const r of x.bloque){const c=chercher(r);if(c&&fleche(x,c,"d",{strokeColor:"#e03131",strokeWidth:2}))nDeps++}
   for(const r of x.bloquePar){const c=chercher(r);if(c&&fleche(c,x,"d",{strokeColor:"#e03131",strokeWidth:2}))nDeps++}}
  if(absents.size)alertes.push(`${absents.size} ticket(s) lié(s) absent(s) des CSV, donc sans flèche : ${[...absents].slice(0,5).join(", ")}${absents.size>5?"…":""}`);
- return{el,cartes,alertes,nDeps,places:cartes.length-attente};
+ return{el,cartes,liste,trouver,alertes,nDeps,places:cartes.length-attente};
 }
 function apercu(el){
  const NS="http://www.w3.org/2000/svg",s=document.createElementNS(NS,"svg");
@@ -414,12 +437,33 @@ function apercu(el){
   else add("line",{x1:e.x,y1:e.y,x2:e.x+e.points[1][0],y2:e.y+e.points[1][1],stroke:e.strokeColor,"stroke-width":e.type==="arrow"?3:1})}
  $("apercu").replaceChildren(s);
 }
+let aImprimer=null;
+// Cartes à découper, 6 par page A4 ; mêmes tickets et même ordre que le board, epics regroupées par besoin
+function imprimer(t){
+ const{liste,trouver}=aImprimer,besoins=liste.filter(x=>x.type==="besoin"),parent=x=>x.parent.map(trouver).find(c=>c&&c.type==="besoin"),ordre=x=>{const p=parent(x);return p?besoins.indexOf(p):1e9};
+ const l=t==="besoin"?besoins:liste.filter(x=>x.type==="feature").map(x=>[ordre(x),x]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]);
+ const z=$("impression");z.replaceChildren();let page;
+ const bloc=(cl,txt,tag="div")=>{const e=document.createElement(tag);e.className=cl;if(txt!==undefined)e.textContent=txt;return e};
+ l.forEach((x,i)=>{
+  if(i%6===0)z.append(page=bloc("feuille"));
+  const c=bloc("carte "+t),h=bloc("haut"),p=parent(x);
+  const droite=t==="feature"?(x.points?x.points+" pts":"… pts"):x.wsjf?"WSJF "+x.wsjf:x.rang===INCONNU?"":GENRES[x.rang][1];
+  h.append(bloc("",x.cle||"Sans clé","span"),bloc("",droite,"span"));
+  const n=x.titre.length,bas=t==="feature"?[x.equipe,p?"Besoin : "+[p.cle,p.titre].filter(Boolean).join(" · "):""]:[x.equipe];
+  c.append(h,bloc("titre"+(n>190?" tres":n>110?" long":""),x.titre),bloc("bas",bas.filter(Boolean).join(" — ")));page.append(c)});
+ const titre=document.title;document.title=`${TYPES[t].nom} ${nomEquipe()}`.trim();document.body.classList.add("cartes");
+ const regle=document.createElement("style");regle.textContent="@page{size:A4 portrait;margin:0}";document.head.append(regle);
+ addEventListener("afterprint",()=>{document.body.classList.remove("cartes");regle.remove();document.title=titre;z.replaceChildren()},{once:true});
+ window.print();
+}
+for(const t in TYPES)$("imprimer-"+t).onclick=()=>imprimer(t);
 function maj(){
+ for(const t in TYPES)$("imprimer-"+t).disabled=!etat[t];
  for(const t in TYPES)if(etat[t]){const s=$("s-"+t);s.className="state soft";s.textContent=`${etat[t].nom} : ${etat[t].lignes.length} ligne(s) lue(s). Vérifie les colonnes ci-dessous.`}
  const ok=etat.besoin||etat.feature,b=$("bilan");
  $("telecharger").disabled=!ok;$("apercu").hidden=!ok;
  if(!ok){scene=null;b.textContent="Importe au moins un fichier CSV.";return}
- const r=construire();scene=r.el;b.replaceChildren();
+ const r=construire();scene=r.el;b.replaceChildren();aImprimer=r;
  const n=t=>r.cartes.filter(x=>x.type===t).length,p=document.createElement("p");
  p.textContent=`${n("besoin")} besoin(s), ${n("feature")} epic(s). ${r.places} déjà placé(s), ${r.cartes.length-r.places} à placer. ${r.nDeps} dépendance(s).`;b.append(p);
  if(r.alertes.length){const u=document.createElement("ul");for(const a of r.alertes){const l=document.createElement("li");l.textContent=a;u.append(l)}b.append(u)}
