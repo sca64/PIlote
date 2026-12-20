@@ -49,6 +49,23 @@ six besoins, six epics, des dépendances, un sprint IP.
    « Sprint » quand elle n'en occupe qu'un. **Les besoins n'y figurent pas** : ce sont
    les epics qui portent l'engagement d'un sprint, et un besoin reste ce qu'il est dans Jira.
 
+## Imprimer les tickets
+
+Deux boutons, juste sous l'import : « Imprimer les besoins » et « Imprimer les epics ».
+Chacun envoie sur papier les tickets correspondants, **en cartes de 9 × 9 cm, six par
+page A4** (deux colonnes de trois), à découper le long des pointillés. L'en-tête reprend la
+couleur du board — jaune pour un besoin, violet pour une epic — avec la clé à gauche et le
+WSJF ou les points à droite, le titre en dessous, et en bas de carte l'équipe et le besoin
+parent. **Les epics sont groupées par besoin, dans l'ordre du board** : ce qui sort de
+l'imprimante se retrouve tel quel sur la grille.
+
+Dans la boîte d'impression, prends des **marges « Aucune » ou « Par défaut »** et une mise à
+l'échelle à 100 % : avec des marges larges (2 cm), la troisième rangée déborde sur une page
+suivante. Le format A4 est demandé tout seul par la page.
+
+Rien ne s'affiche à l'écran : cette vue n'existe que pour l'impression, ou pour
+l'enregistrement en PDF, et la page redevient normale dès l'impression terminée ou annulée.
+
 ## Ce que la page signale
 
 Elle ne se contente pas de dessiner : une liste d'alertes accompagne le board et la
@@ -72,6 +89,9 @@ interne de Jira quand il existe.
 - Une epic posée sur plusieurs sprints compte en totalité dans le dernier.
 - Les capacités saisies dans le fichier de relecture priment si le board vient d'une autre
   équipe que celle réglée dans la page.
+- Un titre très long est coupé à cinq lignes avec « … » sur la carte du board ; sur le
+  papier, la police se réduit deux fois (au-delà de 110 puis de 190 caractères) et tient
+  jusqu'à environ 300 caractères : **plus long, le titre est coupé net, sans signe**.
 - Le CSV de sortie ne couvre que les epics. Un besoin refusé pour le PI, ou un besoin auquel
   aucune epic n'a encore été rattachée, ne ressort donc pas dans ce fichier : le board, lui,
   les montre et les compte.
@@ -100,6 +120,7 @@ your stories/epics CSVs, let the page guess the columns, build the grid (rows = 
 needs or teams, columns = iterations, with sprint dates and capacity), download the
 `.excalidraw` file, then reload the finished board to get points per sprint, over-capacity
 warnings and an epics-only CSV to write back into Jira (business needs are input, not
-output). It is a single HTML file, no install, no build,
+output). It can also print the tickets as 9 × 9 cm cards, six per A4 sheet, ready to cut out
+and stick on a wall. It is a single HTML file, no install, no build,
 no network calls: nothing you import ever leaves the browser tab. The interface is in
 French.
