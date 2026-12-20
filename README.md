@@ -13,9 +13,13 @@ local du navigateur, donc retrouvés à l'ouverture suivante.
 
 ## Comment ouvrir
 
-Télécharge `PIlote.html` et double-clique dessus, ou sers-le depuis un dossier local.
-Le bouton « Essayer avec des tickets fictifs » remplit tout avec un jeu de démonstration :
-six besoins, six epics, des dépendances, un sprint IP.
+Le plus simple : ouvre <https://sca64.github.io/PIlote/PIlote.html> dans un navigateur.
+Rien ne s'exécute sur Internet : GitHub ne fait que servir ce fichier, tout se passe dans
+ton navigateur, et aucun de tes fichiers ne monte nulle part.
+
+On peut aussi télécharger `PIlote.html` et double-cliquer dessus — l'outil fonctionne même
+sans connexion. Le bouton « Essayer avec des tickets fictifs » remplit tout avec un jeu de
+démonstration : six besoins, six epics, des dépendances, un sprint IP.
 
 ## Le parcours
 
