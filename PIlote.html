@@ -89,7 +89,7 @@ ul{margin:8px 0;padding-left:20px;font-size:14px}
 <ul id="a-board"></ul>
 <div id="z-ajouts" hidden><h3 style="font-size:16px;margin:16px 0 0">Epics ajoutées sur le board</h3>
 <div style="overflow-x:auto"><table id="t-ajouts" class="texte"></table></div></div>
-<div class="row"><button class="main" id="maj-board">Télécharger le board avec les totaux</button><button id="csv-board">Télécharger le CSV pour Jira</button></div>
+<div class="row"><button class="main" id="maj-board">Télécharger le board avec les totaux</button><button id="csv-board">Télécharger le CSV des epics</button></div>
 </div>
 </section>
 </main>
@@ -564,7 +564,7 @@ $("maj-board").onclick=()=>{
  enregistrer(JSON.stringify(d),`board_PI_totaux_${suffixe(relu.equipe())}${dateJour()}.excalidraw`,"application/json")};
 $("csv-board").onclick=()=>{
  const STATUT={sprint:"Engagé",besoins:"Engagé",nonengage:"Non engagé"},c=v=>{v=String(v??"");if(/^[=+@-]/.test(v))v="'"+v;return/[;"\n\r]/.test(v)?`"${v.replace(/"/g,'""')}"`:v};
- const l=[["Clé","Type","Titre","Équipe","Sprint de début","Sprint","Points","Statut","Type de besoin","Besoin parent"],...relu.items.map(x=>[x.cle,x.type==="besoin"?"Besoin":"Epic",x.titre,x.equipe,x.debut,x.zone==="sprint"?x.lieu:"",x.pts===null?"":ecrire(x.pts),STATUT[x.zone]||"À placer",x.genre||"",x.type==="feature"?x.parent||x.besoin?.cle||"":""])];
+ const l=[["Clé","Type","Titre","Équipe","Sprint de début","Sprint","Points","Statut","Besoin parent"],...relu.items.filter(x=>x.type==="feature").map(x=>[x.cle,"Epic",x.titre,x.equipe,x.debut,x.zone==="sprint"?x.lieu:"",x.pts===null?"":ecrire(x.pts),STATUT[x.zone]||"À placer",x.parent||x.besoin?.cle||""])];
  enregistrer("\uFEFF"+l.map(r=>r.map(c).join(";")).join("\r\n"),`board_PI_${suffixe(relu.equipe())}${dateJour()}.csv`,"text/csv")};
 $("demo").onclick=()=>{
  importer("besoin","Clé de ticket;Résumé;WSJF;Nature\nBES-5;Accompagner les exploitants;;ASSISTANCE\nBES-1;Suivre le niveau des biefs en temps réel;18,5;DEVELOPPEMENT\nBES-2;Planifier les opérations de maintenance;12;DEVELOPPEMENT\nBES-3;Consulter l'historique des alarmes;7,25;DEVELOPPEMENT\nBES-4;Installer la version 2 au PCC;;DEPLOIEMENT PCC\nBES-6;Installer la version 2 sur site;;DEPLOIEMENT","exemple besoins");
